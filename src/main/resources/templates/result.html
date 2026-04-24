@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>LineCounter — Scan Results</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet"/>
+  <style>
+    :root {
+      --lc-navy: #1F3864;
+      --lc-blue: #4472C4;
+      --lc-light: #EBF3FB;
+    }
+    body { background: #f8f9fa; }
+
+    .navbar { background: var(--lc-navy) !important; }
+    .navbar-brand { font-weight: 700; font-size: 1.4rem; letter-spacing: .5px; }
+    .navbar-brand span { color: #7FB3E8; }
+
+    /* Breadcrumb bar */
+    .result-bar {
+      background: var(--lc-navy);
+      color: rgba(255,255,255,.85);
+      padding: .75rem 0;
+      font-size: .9rem;
+    }
+    .result-bar .badge-ext {
+      background: rgba(255,255,255,.15);
+      border-radius: 4px;
+      padding: 2px 8px;
+      font-size: .8rem;
+      font-family: monospace;
+    }
+
+    /* Summary cards */
+    .stat-card {
+      border: none; border-radius: 10px;
+      box-shadow: 0 2px 12px rgba(0,0,0,.08);
+    }
+    .stat-card .stat-icon {
+      width: 48px; height: 48px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem;
+    }
+    .stat-card .stat-value { font-size: 2rem; font-weight: 700; line-height: 1.1; }
+    .stat-card .stat-label { font-size: .8rem; text-transform: uppercase;
+                             letter-spacing: .5px; color: #6c757d; }
+
+    /* Results table */
+    .results-table { border-collapse: separate; border-spacing: 0; width: 100%; }
+    .results-table thead th {
+      background: var(--lc-navy);
+      color: white;
+      font-weight: 600;
+      font-size: .85rem;
+      letter-spacing: .3px;
+      padding: .85rem 1rem;
+      border: none;
+    }
+    .results-table thead th:first-child { border-radius: 8px 0 0 0; }
+    .results-table thead th:last-child  { border-radius: 0 8px 0 0; }
+    .results-table tbody tr:nth-child(odd)  { background: white; }
+    .results-table tbody tr:nth-child(even) { background: var(--lc-light); }
+    .results-table tbody tr:hover { background: #d6e8f7; }
+    .results-table td { padding: .75rem 1rem; vertical-align: middle; font-size: .92rem; }
+    .results-table .ext-badge {
+      background: var(--lc-light);
+      color: var(--lc-navy);
+      border-radius: 4px;
+      padding: 2px 10px;
+      font-family: monospace;
+      font-size: .88rem;
+      font-weight: 600;
+    }
+    .results-table tfoot td {
+      background: var(--lc-navy);
+      color: white;
+      font-weight: 700;
+      padding: .85rem 1rem;
+      font-size: .92rem;
+    }
+    .results-table tfoot td:first-child { border-radius: 0 0 0 8px; }
+    .results-table tfoot td:last-child  { border-radius: 0 0 8px 0; }
+
+    /* Progress bars */
+    .share-bar { height: 8px; border-radius: 4px; background: #dee2e6; overflow: hidden; }
+    .share-bar-fill { height: 100%; background: var(--lc-blue); border-radius: 4px;
+                      transition: width .4s ease; }
+
+    /* Warnings */
+    .warning-card { border-left: 4px solid #fd7e14; border-radius: 0 8px 8px 0; }
+    .warning-item { font-family: monospace; font-size: .83rem; color: #495057; }
+
+    footer { background: var(--lc-navy); color: rgba(255,255,255,.6); padding: 1.5rem 0; }
+  </style>
+</head>
+<body>
+
+<!-- ── Nav ─────────────────────────────────────────────────────────────── -->
+<nav class="navbar navbar-dark">
+  <div class="container">
+    <a th:href="@{/}" class="navbar-brand text-decoration-none">
+      <i class="bi bi-code-square me-2"></i>Line<span>Counter</span>
+    </a>
+    <span class="text-white-50 small">AI-Assisted Code Intelligence</span>
+  </div>
+</nav>
+
+<!-- ── Result bar ───────────────────────────────────────────────────────── -->
+<div class="result-bar">
+  <div class="container d-flex flex-wrap align-items-center gap-3">
+    <span><i class="bi bi-folder2-open me-1"></i>
+      <strong th:text="${result.rootPath()}">path</strong>
+    </span>
+    <span class="vr opacity-25"></span>
+    <span><i class="bi bi-clock me-1"></i>
+      <span th:text="${result.scanDurationMs()}">0</span> ms
+    </span>
+    <span th:if="${!result.excludedExtensions().isEmpty()}" class="vr opacity-25"></span>
+    <span th:if="${!result.excludedExtensions().isEmpty()}">
+      <i class="bi bi-funnel me-1"></i>Excluded:
+      <span th:each="ext, s : ${result.excludedExtensions()}">
+        <span class="badge-ext" th:text="${ext}"></span>
+      </span>
+    </span>
+  </div>
+</div>
+
+<div class="container py-4">
+
+  <!-- ── Summary cards ────────────────────────────────────────────────── -->
+  <div class="row g-3 mb-4">
+
+    <div class="col-6 col-md-3">
+      <div class="card stat-card p-3 h-100">
+        <div class="stat-icon bg-primary bg-opacity-10 text-primary mb-2">
+          <i class="bi bi-files"></i>
+        </div>
+        <div class="stat-value text-primary" th:text="${#numbers.formatInteger(result.totalFiles(), 0, 'COMMA')}">0</div>
+        <div class="stat-label mt-1">Total Files</div>
+      </div>
+    </div>
+
+    <div class="col-6 col-md-3">
+      <div class="card stat-card p-3 h-100">
+        <div class="stat-icon bg-success bg-opacity-10 text-success mb-2">
+          <i class="bi bi-code-slash"></i>
+        </div>
+        <div class="stat-value text-success" th:text="${#numbers.formatInteger(result.totalLines(), 0, 'COMMA')}">0</div>
+        <div class="stat-label mt-1">Non-Blank Lines</div>
+      </div>
+    </div>
+
+    <div class="col-6 col-md-3">
+      <div class="card stat-card p-3 h-100">
+        <div class="stat-icon bg-warning bg-opacity-10 text-warning mb-2">
+          <i class="bi bi-collection"></i>
+        </div>
+        <div class="stat-value text-warning" th:text="${result.stats().size()}">0</div>
+        <div class="stat-label mt-1">Extensions Found</div>
+      </div>
+    </div>
+
+    <div class="col-6 col-md-3">
+      <div class="card stat-card p-3 h-100">
+        <div class="stat-icon bg-danger bg-opacity-10 text-danger mb-2">
+          <i class="bi bi-exclamation-triangle"></i>
+        </div>
+        <div class="stat-value text-danger" th:text="${result.warnings().size()}">0</div>
+        <div class="stat-label mt-1">Skipped Files</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── Results table ────────────────────────────────────────────────── -->
+  <div class="card border-0 shadow-sm mb-4" style="border-radius:10px; overflow:hidden;">
+    <div class="card-body p-0">
+      <table class="results-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Extension</th>
+            <th class="text-end">Files</th>
+            <th class="text-end">Lines</th>
+            <th class="text-end">Share</th>
+            <th style="width:180px">Distribution</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="stat, iter : ${result.stats()}">
+            <td class="text-muted" th:text="${iter.count}">1</td>
+            <td><span class="ext-badge" th:text="${stat.extension()}">ext</span></td>
+            <td class="text-end" th:text="${#numbers.formatInteger(stat.fileCount(), 0, 'COMMA')}">0</td>
+            <td class="text-end fw-semibold" th:text="${#numbers.formatInteger(stat.lineCount(), 0, 'COMMA')}">0</td>
+            <td class="text-end text-muted"
+                th:text="${result.totalLines() > 0 ?
+                           #numbers.formatDecimal(stat.lineCount() * 100.0 / result.totalLines(), 1, 'COMMA', 1, 'POINT') + '%'
+                           : '0%'}">0%</td>
+            <td>
+              <div class="share-bar">
+                <div class="share-bar-fill"
+                     th:style="${result.totalLines() > 0 ?
+                                 'width:' + (stat.lineCount() * 100 / result.totalLines()) + '%'
+                                 : 'width:0%'}"></div>
+              </div>
+            </td>
+          </tr>
+          <tr th:if="${result.stats().isEmpty()}">
+            <td colspan="6" class="text-center text-muted py-4">
+              <i class="bi bi-inbox fs-4 d-block mb-2"></i>No files found matching the criteria.
+            </td>
+          </tr>
+        </tbody>
+        <tfoot th:if="${!result.stats().isEmpty()}">
+          <tr>
+            <td colspan="2">TOTAL</td>
+            <td class="text-end" th:text="${#numbers.formatInteger(result.totalFiles(), 0, 'COMMA')}">0</td>
+            <td class="text-end" th:text="${#numbers.formatInteger(result.totalLines(), 0, 'COMMA')}">0</td>
+            <td class="text-end">100%</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── Warnings ─────────────────────────────────────────────────────── -->
+  <div th:if="${!result.warnings().isEmpty()}" class="card border-0 shadow-sm warning-card mb-4 p-3">
+    <h6 class="text-warning fw-bold mb-2">
+      <i class="bi bi-exclamation-triangle-fill me-1"></i>
+      <span th:text="${result.warnings().size()}">0</span>
+      file<span th:if="${result.warnings().size() != 1}">s</span> skipped
+    </h6>
+    <ul class="list-unstyled mb-0">
+      <li th:each="w : ${result.warnings()}" class="warning-item py-1">
+        <i class="bi bi-dash text-muted me-1"></i><span th:text="${w}"></span>
+      </li>
+    </ul>
+  </div>
+
+  <!-- ── Actions ──────────────────────────────────────────────────────── -->
+  <div class="d-flex gap-3">
+    <a th:href="@{/}" class="btn btn-outline-secondary">
+      <i class="bi bi-arrow-left me-1"></i>Scan Another Folder
+    </a>
+    <button onclick="window.print()" class="btn btn-outline-primary">
+      <i class="bi bi-printer me-1"></i>Print / Export
+    </button>
+  </div>
+
+</div>
+
+<footer class="text-center mt-5">
+  <div class="container">
+    <span class="small">LineCounter &mdash; AI-Assisted Code Intelligence &mdash; Built with Spring Boot &amp; Thymeleaf</span>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
